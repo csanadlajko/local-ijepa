@@ -1,7 +1,7 @@
 import torch
 from torch import nn
 
-from ..utils.embed_space import (
+from ..models.finetune_models import (
     EuclideanEmbeddingSpaceHead,
     HyperbolicEmbeddingSpaceHead,
     SphericEmbeddingSpaceHead,
