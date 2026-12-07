@@ -199,7 +199,6 @@ def train_block_predictor(
         epoch_topk_map[key] = epoch_topk_map[key] / max(n_valid, 1) * 100
     avg_loss = total_loss / num_batches
     student_mod.logger.info(f"=== top1 accuracy this finetuning epoch: {epoch_topk_map['top1']:.2f}% ===")
-    avg_loss = total_loss / num_batches
     student_mod.logger.info(f"=== avg loss this cell prediction epoch: {avg_loss:.4f} ===")
     bar.close()
     return avg_loss, epoch_topk_map

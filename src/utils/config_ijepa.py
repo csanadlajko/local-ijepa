@@ -1,7 +1,7 @@
 import torch
 from torch import nn
 
-from ..utils.embed_space import (
+from ..models.finetune_models import (
     EuclideanEmbeddingSpaceHead,
     HyperbolicEmbeddingSpaceHead,
     SphericEmbeddingSpaceHead,
@@ -79,7 +79,7 @@ def create_finetune_model(geometry: str, jepa_embed_dim: int, class_parent: list
                 proj_dim=proj_dim,
                 r_max=r_max,
                 tau=tau,
-                margin=margin
+                margin=margin,
             )
         case "hyperbolic":
             return HyperbolicEmbeddingSpaceHead(
@@ -88,7 +88,7 @@ def create_finetune_model(geometry: str, jepa_embed_dim: int, class_parent: list
                 proj_dim=proj_dim,
                 r_max=r_max,
                 tau=tau,
-                margin=margin
+                margin=margin,
             )
         case "spheric":
             return SphericEmbeddingSpaceHead(
@@ -97,7 +97,7 @@ def create_finetune_model(geometry: str, jepa_embed_dim: int, class_parent: list
                 proj_dim=proj_dim,
                 r_max=r_max,
                 tau=tau,
-                margin=margin
+                margin=margin,
             )
         case _:
             return None

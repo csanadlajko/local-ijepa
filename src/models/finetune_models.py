@@ -27,8 +27,8 @@ class RootEmbeddingSpaceHead(nn.Module):
         self.n_super = int(self.class_parent.max()) + 1
 
         self.embed_proj = nn.Linear(embed_dim, proj_dim)
-        self.class_nodes = nn.Parameter(0.1 * torch.randn(self.n_classes, proj_dim), requires_grad=True)
-        self.category_nodes = nn.Parameter(0.1 * torch.randn(self.n_super, proj_dim), requires_grad=True)
+        self.category_nodes = nn.Parameter(0.5 * torch.eye(self.n_super, proj_dim), requires_grad=True)
+        self.class_nodes = nn.Parameter(0.7 * torch.eye(self.n_super, proj_dim)[self.class_parent] + 0.05 * torch.randn(self.n_classes, proj_dim), requires_grad=True)
 
     def no_weight_decay(self):
         """Points of the embedding space, weight decay would pull them towards the root"""
@@ -86,7 +86,14 @@ class RootEmbeddingSpaceHead(nn.Module):
         logits = self.class_logits(cls_proj, class_nodes)
 
         # CE on [80, 80] and [80] ([16, 5] label tensor flattened, classes for every block in the batch) tensor
-        loss_cls = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), weight=class_weights, ignore_index=self.n_classes)
+        # handle if a batch only containts class 80 (backgorund)
+        labels_flat = labels.flatten()
+        logits_flat = logits.flatten(0, 1)
+        valid = labels_flat != self.n_classes
+        if valid.any():
+            loss_cls = F.cross_entropy(logits_flat[valid], labels_flat[valid], weight=class_weights)
+        else:
+            loss_cls = logits_flat.sum() * 0
 
         # distance between [80, 1, 16] and [1, 12, 16]
         # return [80, 12, 16] ([CL, CA, D]), for every class CL, the distance between category CA is D -> creates logits as well 
@@ -94,9 +101,9 @@ class RootEmbeddingSpaceHead(nn.Module):
 
         # GT (self.class_parent) is the list of the actualy supercategories of all the classes
         loss_parent = F.cross_entropy(parent_logits, self.class_parent)
-        
+
         # parent embeddings should be closer to the root with at least self.margin amount, than the class nodes
-        # if gap is negative, it means th parent + radius distance is smaller (closer) -> relu gives 0
+        # if gap is negative, it means the parent + radius distance is smaller (closer) -> relu gives 0
         # if its larger than 0, it means the child is closer, relu returns its value as the loss (mean afterwards)
         gap = self.radius(category_nodes)[self.class_parent] + self.margin - self.radius(class_nodes)
         loss_depth = F.relu(gap).mean()
@@ -120,7 +127,7 @@ class HyperbolicEmbeddingSpaceHead(RootEmbeddingSpaceHead):
     def to_manifold(self, tens: torch.Tensor):
         """Transform a [B, N, D] tensor into lower dimension hyperbolic space"""
         norm = tens.norm(dim=-1, keepdim=True).clamp_min(1e-6)
-        
+
         # expmap -> geodesic distance * direction
         return torch.tanh(norm) * tens / norm
 
@@ -136,11 +143,22 @@ class HyperbolicEmbeddingSpaceHead(RootEmbeddingSpaceHead):
 
 class SphericEmbeddingSpaceHead(RootEmbeddingSpaceHead):
 
+    def __init__(self, embed_dim, class_parent, proj_dim = 16, r_max = 2.0, tau = 1, margin = 0.5):
+        super().__init__(embed_dim, class_parent, proj_dim, r_max, tau, margin)
+        # axis 0 is the pole, start on the next axes so every parent sits on the equator
+        with torch.no_grad():
+            shifted = self.category_nodes.new_zeros(self.category_nodes.shape)
+            shifted[:, 1:self.n_super + 1] = 0.5 * torch.eye(self.n_super)
+            self.category_nodes.copy_(shifted)
+            classes = torch.zeros_like(self.class_nodes)
+            classes[:, 1:self.n_super + 1] = 0.7 * torch.eye(self.n_super)[self.class_parent.cpu()]
+            self.class_nodes.copy_(classes + 0.05 * torch.randn_like(classes))
+
     def to_manifold(self, tens: torch.Tensor):
         return F.normalize(tens, dim=-1)
 
     def dist(self, x: torch.Tensor, y: torch.Tensor):
-        return torch.acos((x*y).sum(dim=-1).clamp(-1 + 1e-6, 1 - 1e-6))
+        return torch.acos((x * y).sum(dim=-1).clamp(-1 + 1e-6, 1 - 1e-6))
 
     def radius(self, tens: torch.Tensor):
         return torch.acos(tens[..., 0].clamp(-1 + 1e-6, 1 - 1e-6))
