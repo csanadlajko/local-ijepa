@@ -329,16 +329,12 @@ if __name__ == "__main__":
         )
     logger.info(f"Classification accuracy (map) is: {cls_acc}")
 
-    # clear_ws(logger)
+    clear_ws(logger)
 
-    # write_results(
-    #     run_id=run_identifier,
-    #     cls_loss_list=cls_loss_per_epoch,
-    #     topk_acc=accuracy_per_epoch,
-    #     topk_acc_barch=cls_acc,
-    #     res_folder=result_folder
-    # )
-
-    # show_topk_accuracy(accuracy_per_epoch, run_identifier, result_folder)
-    # show_loss_per_epoch(cls_loss_per_epoch, run_identifier, result_folder)
-    # show_cls_data_per_epoch(accuracy_per_epoch, run_identifier, result_folder)
+    write_results(
+        run_id=run_identifier,
+        cls_loss_list=cls_loss_per_epoch,
+        topk_acc=accuracy_per_epoch,
+        topk_acc_barch=cls_acc,
+        res_folder=result_folder
+    )
